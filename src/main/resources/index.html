@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Where Is My Kimbap</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <link rel="stylesheet" href="css/app.css?v=__STATIC_VERSION__" />
+</head>
+<body>
+
+<div class="phone-container">
+    <div class="phone-header-bar"><span>19:30</span><span>LTE 🔋 100%</span></div>
+
+    <div class="app-header">
+        <span id="view-title">Where Is My Kimbap</span>
+        <span class="close-btn" id="global-x-btn" onclick="handleBackNavigation()">뒤로가기</span>
+    </div>
+
+    <div id="app-modal-backdrop" class="app-modal-backdrop">
+        <div class="app-modal">
+            <div id="app-modal-title" class="app-modal-title">알림</div>
+            <div id="app-modal-message" class="app-modal-message"></div>
+            <div id="app-modal-actions" class="app-modal-actions"></div>
+        </div>
+    </div>
+
+    <div id="map-wrapper">
+        <div id="map"></div>
+        <div id="manual-location-banner" class="manual-location-banner">지도에서 내 위치를 선택 중입니다</div>
+        <div class="location-tools">
+            <button onclick="retryGps()">내 위치</button>
+            <button onclick="enableManualLocation()">지도에서 선택</button>
+        </div>
+    </div>
+
+    <div class="app-content">
+
+        <div id="view-login" class="ui-view active-view">
+            <div class="card" style="margin-top: 18px;">
+                <div class="login-title">Where Is My Kimbap</div>
+                <div class="login-subtitle">데모 로그인입니다. 주문내역과 수령 상태를 확인하려면 먼저 로그인하세요.</div>
+                <input type="text" id="login-id" class="login-field" placeholder="아이디" value="demo">
+                <input type="password" id="login-password" class="login-field" placeholder="비밀번호" value="1234">
+                <button onclick="login()" style="width: 100%;">로그인</button>
+            </div>
+        </div>
+
+        <div id="view-main" class="ui-view">
+            <div id="location-status" class="status-pill">위치 준비 중</div>
+            <div class="card" style="margin-top: 10px;">
+                <div class="flex-box">
+                    <input type="text" id="main-search-input" placeholder="찾는 물건 입력 (ex: 참치김밥, 라떼)">
+                    <button onclick="goSearchUI()">검색하기</button>
+                </div>
+            </div>
+            <div class="bottom-nav">
+                <button onclick="searchNearbyAllStores()" style="background-color: #00b894;">📍 주변 편의점 바로 조회</button>
+                <button onclick="goCartUI('main')" style="background-color: #0984e3;">🛒 장바구니 확인</button>
+                <button onclick="goOrderListUI()" style="background-color: #6c5ce7;">🧾 주문내역 보기</button>
+            </div>
+        </div>
+
+        <div id="view-search" class="ui-view">
+            <div style="font-size: 13px; color: #7f8fa6; margin-bottom: 8px;">* 200종 마스터 DB 내 부분일치 유사 정렬</div>
+            <div id="search-results-list" style="flex: 1; overflow-y: auto;"></div>
+        </div>
+
+        <div id="view-store-search" class="ui-view">
+            <div id="store-search-mode-label" class="mode-note">반경 500m 이내 가까운 순 매장 리스트</div>
+            <div id="nearby-stores-list" style="flex: 1; overflow-y: auto;"></div>
+        </div>
+
+        <div id="view-store-detail" class="ui-view">
+            <h3 id="detail-store-name" style="margin: 0 0 4px 0; color: var(--dark);">편의점 이름</h3>
+            <div style="font-size: 12px; color: #7f8fa6; margin-bottom: 12px;">* MySQL DB 기준 해당 점포 상품/재고 표시</div>
+
+            <div style="margin-bottom: 12px;">
+                <input type="text" id="store-product-search" oninput="filterStoreProducts()"
+                       placeholder="🔍 이 매장의 상품 검색 (예: 참치김밥)"
+                       style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-radius;">
+            </div>
+            <div id="store-category-tabs" class="category-tabs"></div>
+
+            <div id="store-products-list" style="flex: 1; overflow-y: auto;"></div>
+            <button id="sticky-cart-button" class="sticky-cart-btn" onclick="commitDraftCartAndGoCart()" style="background-color: #0984e3;">장바구니에 담고 이동</button>
+        </div>
+
+        <div id="view-cart" class="ui-view">
+            <div id="cart-store-context" class="mode-note"></div>
+            <div id="cart-items-list" style="flex: 1; overflow-y: auto;"></div>
+            <div class="card" style="text-align: right; font-weight: bold; font-size: 16px;">
+                총 결제금액: <span id="cart-total-price" style="color:red;">0</span>원
+            </div>
+            <button onclick="goCheckoutUI()" style="width: 100%; background-color: #e1b12c; color: black;">결제 단계로 이동</button>
+        </div>
+
+        <div id="view-checkout" class="ui-view">
+            <div class="card">
+                <h4>💳 결제 수단 선택</h4>
+                <label style="display:block; margin-bottom: 8px;"><input type="radio" name="pay-method" value="KAKAOPAY" checked> 💛 카카오페이 (선결제)</label>
+                <label style="display:block; margin-bottom: 8px;"><input type="radio" name="pay-method" value="NAVERPAY"> 💚 네이버페이</label>
+                <label style="display:block;"><input type="radio" name="pay-method" value="CREDIT_CARD"> 💳 신용카드 결제</label>
+            </div>
+            <button onclick="executePayment()" style="width: 100%; background-color: #00b894; margin-top: auto;">결제 확정 (승인요청)</button>
+        </div>
+
+        <div id="view-order-complete" class="ui-view">
+            <div class="card">
+                <h3 style="margin-top:0;">결제가 완료되었습니다</h3>
+                <div id="order-complete-summary" style="font-size:13px; line-height:1.7;"></div>
+            </div>
+            <button onclick="goOrderListUI()" style="width:100%; background:#6c5ce7;">주문내역 보기</button>
+            <button onclick="switchView('main', 'Where Is My Kimbap', false, true)" style="width:100%; margin-top:8px; background:#00b894;">메인으로 이동</button>
+        </div>
+
+        <div id="view-orders" class="ui-view">
+            <div id="order-filter-tabs" class="order-filter-tabs"></div>
+            <div id="order-refresh-status" class="mode-note">주문 상태 자동 확인 중</div>
+            <div id="order-logs-stack" style="flex: 1; overflow-y: auto;"></div>
+        </div>
+
+        <div id="view-barcode" class="ui-view">
+            <div class="barcode-panel">
+                <div class="barcode-title">픽업 바코드</div>
+                <div id="barcode-order-info" class="mode-note"></div>
+                <div id="barcode-strip" class="barcode-strip"></div>
+                <div class="barcode-hint">직원에게 이 화면을 보여주세요.</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script src="js/app.js?v=__STATIC_VERSION__"></script>
+</body>
+</html>
+
+
